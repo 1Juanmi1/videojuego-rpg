@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+build/
+dist/
+partida_guardada*.json
+*.bak
+.vscode/
+.mcp.json

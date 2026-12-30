@@ -1,0 +1,447 @@
+{
+  "source": "Atlas pixelado de fantasía medieval.png",
+  "threshold_alpha": 220,
+  "padding_px": 2,
+  "assets": [
+    {
+      "file": "arbol_01.png",
+      "category": "arbol",
+      "component": 0,
+      "source_rect": [
+        6,
+        369,
+        41,
+        56
+      ]
+    },
+    {
+      "file": "arbol_02.png",
+      "category": "arbol",
+      "component": 1,
+      "source_rect": [
+        50,
+        370,
+        40,
+        54
+      ]
+    },
+    {
+      "file": "arbol_03.png",
+      "category": "arbol",
+      "component": 2,
+      "source_rect": [
+        93,
+        369,
+        42,
+        59
+      ]
+    },
+    {
+      "file": "arbol_04.png",
+      "category": "arbol",
+      "component": 3,
+      "source_rect": [
+        139,
+        369,
+        43,
+        55
+      ]
+    },
+    {
+      "file": "arbol_05.png",
+      "category": "arbol",
+      "component": 4,
+      "source_rect": [
+        183,
+        374,
+        25,
+        52
+      ]
+    },
+    {
+      "file": "arbol_06.png",
+      "category": "arbol",
+      "component": 5,
+      "source_rect": [
+        209,
+        374,
+        33,
+        50
+      ]
+    },
+    {
+      "file": "arbol_07.png",
+      "category": "arbol",
+      "component": 6,
+      "source_rect": [
+        245,
+        366,
+        56,
+        63
+      ]
+    },
+    {
+      "file": "arbol_08.png",
+      "category": "arbol",
+      "component": 7,
+      "source_rect": [
+        305,
+        372,
+        37,
+        53
+      ]
+    },
+    {
+      "file": "arbol_09.png",
+      "category": "arbol",
+      "component": 8,
+      "source_rect": [
+        347,
+        371,
+        38,
+        56
+      ]
+    },
+    {
+      "file": "arbol_10.png",
+      "category": "arbol",
+      "component": 9,
+      "source_rect": [
+        384,
+        371,
+        31,
+        57
+      ]
+    },
+    {
+      "file": "arbol_11.png",
+      "category": "arbol",
+      "component": 10,
+      "source_rect": [
+        415,
+        372,
+        18,
+        32
+      ]
+    },
+    {
+      "file": "arbol_12.png",
+      "category": "arbol",
+      "component": 11,
+      "source_rect": [
+        431,
+        371,
+        46,
+        54
+      ]
+    },
+    {
+      "file": "arbol_13.png",
+      "category": "arbol",
+      "component": 12,
+      "source_rect": [
+        478,
+        371,
+        36,
+        54
+      ]
+    },
+    {
+      "file": "arbol_14.png",
+      "category": "arbol",
+      "component": 13,
+      "source_rect": [
+        508,
+        378,
+        35,
+        54
+      ]
+    },
+    {
+      "file": "arbol_15.png",
+      "category": "arbol",
+      "component": 14,
+      "source_rect": [
+        545,
+        376,
+        19,
+        36
+      ]
+    },
+    {
+      "file": "arbol_16.png",
+      "category": "arbol",
+      "component": 15,
+      "source_rect": [
+        567,
+        378,
+        15,
+        48
+      ]
+    },
+    {
+      "file": "arbol_17.png",
+      "category": "arbol",
+      "component": 16,
+      "source_rect": [
+        588,
+        375,
+        18,
+        39
+      ]
+    },
+    {
+      "file": "arbol_18.png",
+      "category": "arbol",
+      "component": 17,
+      "source_rect": [
+        611,
+        372,
+        33,
+        60
+      ]
+    },
+    {
+      "file": "arbol_19.png",
+      "category": "arbol",
+      "component": 39,
+      "source_rect": [
+        1103,
+        371,
+        40,
+        61
+      ]
+    },
+    {
+      "file": "planta_01.png",
+      "category": "planta",
+      "component": 19,
+      "source_rect": [
+        651,
+        375,
+        26,
+        29
+      ]
+    },
+    {
+      "file": "planta_02.png",
+      "category": "planta",
+      "component": 22,
+      "source_rect": [
+        720,
+        373,
+        34,
+        29
+      ]
+    },
+    {
+      "file": "planta_03.png",
+      "category": "planta",
+      "component": 24,
+      "source_rect": [
+        754,
+        405,
+        29,
+        27
+      ]
+    },
+    {
+      "file": "planta_04.png",
+      "category": "planta",
+      "component": 25,
+      "source_rect": [
+        762,
+        377,
+        20,
+        23
+      ]
+    },
+    {
+      "file": "planta_05.png",
+      "category": "planta",
+      "component": 26,
+      "source_rect": [
+        789,
+        376,
+        34,
+        30
+      ]
+    },
+    {
+      "file": "planta_06.png",
+      "category": "planta",
+      "component": 27,
+      "source_rect": [
+        815,
+        411,
+        23,
+        21
+      ]
+    },
+    {
+      "file": "planta_07.png",
+      "category": "planta",
+      "component": 28,
+      "source_rect": [
+        830,
+        377,
+        34,
+        27
+      ]
+    },
+    {
+      "file": "planta_08.png",
+      "category": "planta",
+      "component": 29,
+      "source_rect": [
+        847,
+        407,
+        21,
+        24
+      ]
+    },
+    {
+      "file": "planta_09.png",
+      "category": "planta",
+      "component": 30,
+      "source_rect": [
+        873,
+        375,
+        31,
+        29
+      ]
+    },
+    {
+      "file": "planta_10.png",
+      "category": "planta",
+      "component": 31,
+      "source_rect": [
+        914,
+        376,
+        24,
+        30
+      ]
+    },
+    {
+      "file": "planta_11.png",
+      "category": "planta",
+      "component": 32,
+      "source_rect": [
+        946,
+        375,
+        28,
+        32
+      ]
+    },
+    {
+      "file": "planta_12.png",
+      "category": "planta",
+      "component": 33,
+      "source_rect": [
+        968,
+        408,
+        20,
+        24
+      ]
+    },
+    {
+      "file": "planta_13.png",
+      "category": "planta",
+      "component": 34,
+      "source_rect": [
+        982,
+        377,
+        34,
+        30
+      ]
+    },
+    {
+      "file": "planta_14.png",
+      "category": "planta",
+      "component": 35,
+      "source_rect": [
+        1021,
+        406,
+        23,
+        26
+      ]
+    },
+    {
+      "file": "planta_15.png",
+      "category": "planta",
+      "component": 36,
+      "source_rect": [
+        1027,
+        372,
+        34,
+        32
+      ]
+    },
+    {
+      "file": "planta_16.png",
+      "category": "planta",
+      "component": 37,
+      "source_rect": [
+        1052,
+        407,
+        17,
+        25
+      ]
+    },
+    {
+      "file": "planta_17.png",
+      "category": "planta",
+      "component": 38,
+      "source_rect": [
+        1068,
+        372,
+        30,
+        30
+      ]
+    },
+    {
+      "file": "detalle_suelo_01.png",
+      "category": "suelo",
+      "component": 18,
+      "source_rect": [
+        645,
+        404,
+        44,
+        28
+      ]
+    },
+    {
+      "file": "detalle_suelo_02.png",
+      "category": "suelo",
+      "component": 20,
+      "source_rect": [
+        685,
+        379,
+        30,
+        23
+      ]
+    },
+    {
+      "file": "detalle_suelo_03.png",
+      "category": "suelo",
+      "component": 21,
+      "source_rect": [
+        694,
+        409,
+        23,
+        23
+      ]
+    },
+    {
+      "file": "detalle_suelo_04.png",
+      "category": "suelo",
+      "component": 23,
+      "source_rect": [
+        720,
+        405,
+        27,
+        26
+      ]
+    }
+  ]
+}
