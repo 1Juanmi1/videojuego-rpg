@@ -8,6 +8,9 @@ from progresion import SistemaNiveles
 from recursos import cargar_sprite
 
 class Personaje:
+    VIDA_POR_NIVEL = 8
+    DANIO_POR_NIVEL = 0.04
+
     def __init__(self, x, y, nombre="Jugador"):
         self.x = x
         self.y = y
@@ -74,15 +77,24 @@ class Personaje:
     @property
     def vida_maxima(self):
         reliquia = self._reliquia()
-        return self._vida_maxima_base + (
+        return self._vida_maxima_base + self._vida_por_nivel + (
             reliquia.bono_vida if reliquia else 0
         )
+
+    @property
+    def _vida_por_nivel(self):
+        return self.VIDA_POR_NIVEL * (self.nivel - 1)
+
+    @property
+    def multiplicador_nivel(self):
+        return 1 + self.DANIO_POR_NIVEL * (self.nivel - 1)
 
     @vida_maxima.setter
     def vida_maxima(self, valor):
         reliquia = self._reliquia()
         self._vida_maxima_base = max(
-            1, int(valor) - (reliquia.bono_vida if reliquia else 0),
+            1, int(valor) - self._vida_por_nivel
+            - (reliquia.bono_vida if reliquia else 0),
         )
 
     @property

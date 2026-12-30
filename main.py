@@ -20,6 +20,7 @@ def main():
 
         juego.actualizar(delta_ms)
         juego.dibujar()
+        corriendo = corriendo and not juego.salir
 
     juego.cerrar()
     pygame.quit()

@@ -163,6 +163,7 @@ class GestorGuardado:
                 list(clave) for clave in juego.sistema_misiones._eventos_registrados
             ],
             "cofres_abiertos": sorted(juego.sistema_misiones.cofres_abiertos),
+            "salas_reclamadas": sorted(juego.salas_reclamadas),
             "historial_eventos": [
                 list(entrada)
                 for entrada in juego.sistema_misiones._historial_eventos
@@ -1082,6 +1083,11 @@ class GestorGuardado:
             for sector in datos.get("sectores_visitados", ())
             if isinstance(sector, (list, tuple))
         }
+        salas = datos.get("salas_reclamadas", [])
+        juego.salas_reclamadas = {
+            mundo for mundo in salas
+            if isinstance(mundo, int) and 1 <= mundo <= 6
+        } if isinstance(salas, list) else set()
         juego.diario_abierto = False
         juego.pantalla_nombre = False
         pygame.key.stop_text_input()

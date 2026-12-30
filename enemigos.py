@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import random
 
 import pygame
 
@@ -63,6 +64,14 @@ TIPOS_ENEMIGOS = {
 }
 
 
+# Daño de cada golpe antes de aplicar la armadura.
+DAÑO_POR_CATEGORIA = {
+    "debil": 8, "medio": 13, "fuerte": 19, "jefe_mision": 22,
+    "final_1": 30, "final_2": 34, "final_3": 38, "final_jefe": 45,
+    "final_8_1": 34, "final_8_2": 38, "final_8_3": 42, "final_jefe8": 52,
+}
+
+
 class Enemigo:
     _sprites = {}
     _archivos_sprite = {
@@ -117,6 +126,9 @@ class Enemigo:
         self.id = f"{tipo_id}_{numero}"
         self.x = x
         self.y = y
+        self.origen = (x, y)
+        self._direccion = (0, 0)
+        self._tiempo_direccion = 0
         self.nivel = self.tipo.nivel
         multiplicador_vida, multiplicador_experiencia = self.MULTIPLICADORES_MUNDO.get(
             mundo_id, self.MULTIPLICADORES_MUNDO[6],
@@ -151,6 +163,12 @@ class Enemigo:
         return self._experiencia
 
     @property
+    def daño(self):
+        # Los mundos 2 a 6 pegan un 10 % más fuerte cada uno.
+        factor = 1 + 0.1 * (self.mundo_id - 1) if self.mundo_id <= 6 else 1
+        return round(DAÑO_POR_CATEGORIA[self.categoria] * factor)
+
+    @property
     def intervalo_ataque(self):
         return 1000 / self.tipo.ataques_por_segundo
 
@@ -163,6 +181,44 @@ class Enemigo:
         if self.vida == 0:
             self.derrotado = True
         return aplicado
+
+    def volver_al_origen(self):
+        self.x, self.y = self.origen
+
+    def mover(self, mapa, jugador, delta_ms, perseguir=True):
+        """Patrulla cerca de su sitio y persigue al jugador si se acerca."""
+        if self.derrotado or not self.activo or self.es_jefe_final:
+            return
+        dx, dy = jugador.x - self.x, jugador.y - self.y
+        if perseguir and max(abs(dx), abs(dy)) <= TILE_SIZE * 4:
+            paso = 2
+            direccion = ((dx > 2) - (dx < -2), (dy > 2) - (dy < -2))
+        else:
+            paso = 1
+            self._tiempo_direccion -= delta_ms
+            if self._tiempo_direccion <= 0:
+                self._tiempo_direccion = random.randint(600, 1800)
+                self._direccion = random.choice(
+                    ((0, 0), (0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)),
+                )
+            direccion = self._direccion
+        for eje in (0, 1):
+            x = self.x + (direccion[0] * paso if eje == 0 else 0)
+            y = self.y + (direccion[1] * paso if eje == 1 else 0)
+            if (x, y) == (self.x, self.y):
+                continue
+            # Nunca se aleja más de tres casillas de donde apareció.
+            if max(abs(x - self.origen[0]), abs(y - self.origen[1])) > TILE_SIZE * 3:
+                continue
+            caja = pygame.Rect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8)
+            if mapa.colisiona_rect(caja) or any(
+                not npc.oculto
+                and caja.colliderect((npc.x, npc.y, TILE_SIZE, TILE_SIZE))
+                for npc in mapa.npcs
+            ):
+                self._tiempo_direccion = 0
+                continue
+            self.x, self.y = x, y
 
     def dibujar(self, ventana, cam_x=0, cam_y=0):
         if self.derrotado or not self.activo:
@@ -221,8 +277,6 @@ class GeneradorEnemigos:
         self.dificultad = dificultad or SistemaDificultad()
 
     def generar(self, inicio=(2, 2)):
-        import random
-
         zonas = {}
         for y in range(1, self.mapa.alto - 1):
             for x in range(1, self.mapa.ancho - 1):

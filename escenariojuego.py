@@ -7,9 +7,12 @@ from personaje import Personaje
 from hud import HUD
 from ajustesjuego import TILE_SIZE
 from mensajes import Mensajes
+from pausa import MenuPausa
+import sonidos
 from misiones import SistemaMisiones
 from companero import NinoCompanero
 from musica import MusicManager
+from objetos import Objeto
 from sistemas_exploracion import EventoAbsurdo, SistemaObjetosOcultos
 from mundos import MundoManager
 from guardado import GestorGuardado
@@ -49,6 +52,9 @@ class EscenarioJuego:
         self.pantalla_nombre = True
         self.nombre_editando = ""
         self.diario_abierto = False
+        self.pausa = MenuPausa(self)
+        self.salir = False
+        self.salas_reclamadas = set()
         self.font_nombre_titulo = pygame.font.SysFont("Arial", 36, bold=True)
         self.font_nombre_texto = pygame.font.SysFont("Arial", 24)
         self._sectores_visitados = set()
@@ -85,6 +91,8 @@ class EscenarioJuego:
         self._actualizar_porcentaje()
 
     def actualizar(self, delta_ms=16):
+        if self.pausa.abierto or self.diario_abierto:
+            return
         ahora = pygame.time.get_ticks()
         self.mensajes.actualizar(ahora)
         if self._rock_cinematic_active:
@@ -115,6 +123,11 @@ class EscenarioJuego:
             self.mapa.objetos + self.mapa.cofres, self.mensajes,
         )
         self._actualizar_exploracion()
+        for enemigo in self.mapa.enemigos:
+            enemigo.mover(
+                self.mapa, self.jugador, delta_ms,
+                perseguir=enemigo is not self.enemigo_evitado,
+            )
         self._iniciar_encuentro_cercano()
         if self.batalla is None:
             delta_segundos = max(0, min(delta_ms, 100)) / 1000
@@ -655,15 +668,58 @@ class EscenarioJuego:
             titulo,
             titulo.get_rect(center=(ancho // 2, 30)),
         )
+        self._dibujar_tesoro_sala()
         self.jugador.dibujar(self.ventana)
         controles = self.font_controles.render(
-            "WASD: caminar   E / ESC: salir",
+            "WASD: caminar   E: abrir tesoro / salir   ESC: salir",
             True, (255, 255, 255),
         )
         self.ventana.blit(
             controles,
             controles.get_rect(midbottom=(ancho // 2, alto - 18)),
         )
+
+    def _rect_tesoro_sala(self):
+        return pygame.Rect(
+            self.ventana.get_width() // 2 - 24, 250, 48, 36,
+        )
+
+    def _cerca_tesoro_sala(self):
+        rect = pygame.Rect(
+            self.jugador.x, self.jugador.y, self.jugador.ancho, self.jugador.alto,
+        )
+        return (
+            self.mapa.mundo_id not in self.salas_reclamadas
+            and rect.inflate(TILE_SIZE, TILE_SIZE).colliderect(self._rect_tesoro_sala())
+        )
+
+    def _reclamar_tesoro_sala(self):
+        mundo = self.mapa.mundo_id
+        self.salas_reclamadas.add(mundo)
+        sonidos.reproducir("cofre")
+        self.jugador.inventario.agregar(Objeto(
+            -1, -1, "Bayas curativas", "curativo", archivo_sprite="berries.png",
+            healing=3, quantity=5, descripcion="Recupera 3 HP.",
+        ))
+        self.jugador.inventario.agregar(Objeto(
+            -1, -1, "Bomba", "bomba", damage=2, quantity=3,
+            descripcion="Inflige 2 de daño en combate.",
+        ))
+        self.mensajes.agregar("Tesoro del castillo: 5 bayas y 3 bombas.")
+        self.jugador.sistema_niveles.agregar_experiencia(
+            self.jugador, 60 * mundo, self.mensajes,
+        )
+        self.guardar_partida(mostrar=False)
+
+    def _dibujar_tesoro_sala(self):
+        rect = self._rect_tesoro_sala()
+        abierto = self.mapa.mundo_id in self.salas_reclamadas
+        pygame.draw.rect(self.ventana, (122, 80, 42), rect, border_radius=6)
+        pygame.draw.rect(self.ventana, (230, 190, 100), rect, 3, border_radius=6)
+        if abierto:
+            pygame.draw.rect(self.ventana, (30, 20, 16), rect.inflate(-12, -20))
+        else:
+            pygame.draw.circle(self.ventana, (255, 224, 145), rect.center, 5)
 
     def _iniciar_encuentro_cercano(self):
         jugador_centro = pygame.Vector2(
@@ -988,11 +1044,21 @@ class EscenarioJuego:
                 elif evento.key == pygame.K_F9:
                     self.cargar_partida()
             return
-        if self.en_sala_castillo:
+        if self.pausa.abierto:
+            self.pausa.procesar_evento(evento)
+            return
+        if self.diario_abierto:
             if evento.type == pygame.KEYDOWN and evento.key in (
-                pygame.K_e, pygame.K_ESCAPE,
+                pygame.K_j, pygame.K_ESCAPE,
             ):
-                self._salir_sala_castillo()
+                self.diario_abierto = False
+            return
+        if self.en_sala_castillo:
+            if evento.type == pygame.KEYDOWN:
+                if evento.key == pygame.K_e and self._cerca_tesoro_sala():
+                    self._reclamar_tesoro_sala()
+                elif evento.key in (pygame.K_e, pygame.K_ESCAPE):
+                    self._salir_sala_castillo()
             return
         if self.en_casa:
             if evento.type == pygame.KEYDOWN:
@@ -1055,11 +1121,17 @@ class EscenarioJuego:
         if self.batalla is not None:
             resultado_evento = self.batalla.procesar_evento(evento)
             if resultado_evento == "continuar":
-                if self.batalla.resultado == "escape":
+                # Tras huir o perder, el enemigo vuelve a su sitio y da un respiro.
+                if self.batalla.resultado in ("escape", "derrota"):
                     self.enemigo_evitado = self.batalla.enemigo
+                    if self.batalla.resultado == "derrota":
+                        self.batalla.enemigo.volver_al_origen()
                 self.batalla = None
             return
         if evento.type != pygame.KEYDOWN:
+            return
+        if evento.key == pygame.K_ESCAPE:
+            self.pausa.abrir()
             return
         if evento.key == pygame.K_j:
             self.diario_abierto = not self.diario_abierto
@@ -1239,7 +1311,7 @@ class EscenarioJuego:
                     )
 
             controles = self.font_controles.render(
-                "WASD mover  E usar  Q arma  B baya  I inventario  J diario  P niño  F5 guardar  F9 cargar",
+                "WASD mover  E usar  Q arma  B baya  I inventario  J diario  P niño  ESC pausa",
                 True,
                 (255, 255, 255),
             )
@@ -1254,6 +1326,8 @@ class EscenarioJuego:
 
         if self.batalla is not None:
             self.batalla.dibujar(self.ventana)
+        if self.pausa.abierto:
+            self.pausa.dibujar(self.ventana)
 
         # refrescar pantalla
         pygame.display.flip()

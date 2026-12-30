@@ -2,6 +2,8 @@ import random
 
 import pygame
 
+import sonidos
+
 from ajustesjuego import TILE_SIZE
 from objetos import Objeto, registrar_desbloqueo
 from recursos import cargar_sprite, cargar_sprite_bioma
@@ -168,6 +170,7 @@ class Cofre:
 
         self.abierto = True
         self.recogido = True
+        sonidos.reproducir("cofre")
         sistema = getattr(personaje, "sistema_misiones", None)
         for objeto in self.contenido:
             if personaje.inventario.agregar(objeto):

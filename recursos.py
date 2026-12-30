@@ -19,7 +19,7 @@ def cargar_imagen(nombre):
         return None
 
 
-@lru_cache(maxsize=64)
+@lru_cache(maxsize=512)
 def cargar_sprite(
     nombre, ancho=None, alto=None, *, limpiar_tarjeta=False,
     categoria_sprite=None,

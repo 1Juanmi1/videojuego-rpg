@@ -2,6 +2,8 @@ import random
 
 import pygame
 
+import sonidos
+
 
 class InterfazCombate:
     def __init__(self, jugador, enemigo):
@@ -430,7 +432,7 @@ class Batalla:
         bono_danio = reliquia.bono_danio if reliquia else 0
         daño_base = (
             self._daño_base_arma(arma) * multiplicador
-            * (1 + bono_danio)
+            * (1 + bono_danio) * self.jugador.multiplicador_nivel
         )
         self.ultima_ataque_critico = (
             random.random() < self.PROBABILIDAD_CRITICO
@@ -439,6 +441,7 @@ class Batalla:
             daño_base *= self.MULTIPLICADOR_CRITICO
         daño = self.enemigo.recibir_daño(max(0, int(round(daño_base))))
         self.siguiente_ataque_jugador = ahora + arma.attack_cooldown
+        sonidos.reproducir("golpe")
         etiqueta_especial = (
             f"{ataque_especial['nombre']}: " if ataque_especial else ""
         )
@@ -573,7 +576,7 @@ class Batalla:
                 return self.resultado
 
         if ahora >= self.siguiente_ataque_enemigo:
-            daño_base = max(1, self.jugador.vida_maxima // 4)
+            daño_base = self.enemigo.daño
             self.siguiente_ataque_enemigo = ahora + self.enemigo.intervalo_ataque
             if ahora < self.esquiva_hasta:
                 self.mensaje = f"¡Esquivaste el ataque de {self.enemigo.nombre}!"
@@ -595,6 +598,7 @@ class Batalla:
                     1, int(daño_enemigo * (1 - reduccion)),
                 )
                 self.jugador.vida = max(0, self.jugador.vida - daño_enemigo)
+                sonidos.reproducir("dano")
                 mensaje_escudo = ""
                 if (
                     escudo and escudo.probabilidad_reflejo
@@ -672,7 +676,10 @@ class Batalla:
             objetos,
             self.jugador.inventario.armas,
             self.objetos_abiertos,
-            daño_arma=self._daño_base_arma(self.jugador.arma_equipada),
+            daño_arma=round(
+                self._daño_base_arma(self.jugador.arma_equipada)
+                * self.jugador.multiplicador_nivel
+            ),
             estado_especial=estado_especial,
             estado_esquiva=estado_esquiva,
         )

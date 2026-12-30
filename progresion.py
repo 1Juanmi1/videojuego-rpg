@@ -1,3 +1,6 @@
+import sonidos
+
+
 class SistemaNiveles:
     REQUISITOS_EXP = (100, 150, 225, 325)
 
@@ -34,6 +37,10 @@ class SistemaNiveles:
         ):
             jugador.experiencia -= jugador.experiencia_necesaria
             jugador.nivel += 1
+            jugador.vida = min(
+                jugador.vida_maxima, jugador.vida + jugador.VIDA_POR_NIVEL,
+            )
+            sonidos.reproducir("nivel")
             jugador.experiencia_necesaria = self.requisito_para(jugador.nivel)
             if mensajes:
                 mensajes.agregar(f"¡Subiste al nivel {jugador.nivel}!")
