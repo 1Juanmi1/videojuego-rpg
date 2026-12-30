@@ -4,6 +4,7 @@ import random
 import pygame
 
 from ajustesjuego import TILE_SIZE
+from biomas import BIOMAS_POR_MUNDO
 from recursos import cargar_sprite, cargar_sprite_bioma
 
 
@@ -72,6 +73,32 @@ DAÑO_POR_CATEGORIA = {
 }
 
 
+# Algunas celdas de las hojas de sprites son paisaje, no criaturas. Para esos
+# casos se elige a mano la imagen: (bioma, categoría) -> (hoja, fila, columna).
+SPRITES_ELEGIDOS = {
+    ("bosque", "medio"): ("07", 4, 4),        # lobo
+    ("bosque", "fuerte"): ("07", 5, 4),       # monstruo de madera
+    ("bosque", "jefe_mision"): ("07", 5, 2),  # criatura del bosque
+    ("pantano", "fuerte"): ("02", 5, 3),      # planta carnívora
+    ("nieve", "medio"): ("03", 5, 1),         # lobo
+    ("nieve", "fuerte"): ("03", 4, 6),        # gólem de hielo
+    ("nieve", "jefe_mision"): ("03", 4, 4),   # caballero de hielo
+}
+
+
+def _sprite_elegido(mundo_id, categoria, tamano):
+    bioma = BIOMAS_POR_MUNDO.get(mundo_id)
+    celda = SPRITES_ELEGIDOS.get((bioma, categoria))
+    if celda is None:
+        return None
+    hoja, fila, columna = celda
+    return cargar_sprite(
+        f"biomas/{bioma}/enemigos/enemigo_hoja4_p{hoja}_r{fila}_c{columna:02}.png",
+        ancho=tamano, alto=tamano,
+        limpiar_tarjeta=True, categoria_sprite="enemigos",
+    )
+
+
 class Enemigo:
     _sprites = {}
     _archivos_sprite = {
@@ -112,7 +139,9 @@ class Enemigo:
                 else 48 if self.tipo.categoria.startswith("final_")
                 else 34
             )
-            self._sprites[clave_sprite] = cargar_sprite_bioma(
+            self._sprites[clave_sprite] = _sprite_elegido(
+                mundo_id, self.tipo.categoria, tamano,
+            ) or cargar_sprite_bioma(
                 mundo_id, "enemigos", numero, ancho=tamano, alto=tamano,
             ) or cargar_sprite(
                 self._archivos_sprite[self.tipo.categoria],
