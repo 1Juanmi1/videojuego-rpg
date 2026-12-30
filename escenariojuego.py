@@ -15,6 +15,7 @@ from mundos import MundoManager
 from guardado import GestorGuardado
 from puertas import Puerta
 from expansion_mundos import CONFIGS
+from expansion_contenido import TOTAL_MISIONES_PROGRESO
 
 class EscenarioJuego:
     def __init__(self, ventana):
@@ -52,6 +53,7 @@ class EscenarioJuego:
         self.font_nombre_texto = pygame.font.SysFont("Arial", 24)
         self._sectores_visitados = set()
         self.gestor_guardado = GestorGuardado()
+        self._confirmar_nueva_partida = False
         self.rock_interaction_count = 0
         self.rock_test_access_unlocked = False
         self.rock_cinematic_seen = False
@@ -709,6 +711,249 @@ class EscenarioJuego:
                 self._actualizar_porcentaje()
                 self.guardar_partida()
 
+    def _interactuar(self):
+        """Todo lo que puede hacer la tecla E en el mapa."""
+        if self.mensajes.lista:
+            self.mensajes.avanzar()
+        elif self._interactuar_marcador_mision():
+            return
+        elif self.mapa.mundo_id == 1 and self._test_portal \
+                and self._test_portal.cerca_de(self.jugador):
+            if self.mundos.transicionar(
+                self.jugador, 7, self._test_portal, modo_prueba=True,
+            ):
+                self._al_cambiar_mundo(7, modo_prueba=True)
+        elif self.mapa.castillo and self.mapa.castillo.cerca_de(self.jugador):
+            self.sistema_misiones.registrar_evento(
+                "castillo", self.mapa.mundo_id,
+                evento_id=f"mundo_{self.mapa.mundo_id}_castillo",
+            )
+            if self.mapa.mundo_id == 8:
+                self.sistema_misiones.registrar_evento(
+                    "salon", self.mapa.mundo_id,
+                    evento_id="mundo_8_salon",
+                )
+            if self.mapa.mundo_id in range(1, 7):
+                completadas, total = self._progreso_misiones_regulares(
+                    self.mapa.mundo_id,
+                )
+                if completadas < total:
+                    self.mensajes.agregar(
+                        "El castillo está cerrado: completa las misiones "
+                        f"no secretas del mundo ({completadas}/{total})."
+                    )
+                else:
+                    self.mapa.castillo.desbloquear()
+                    self._entrar_sala_castillo()
+            elif not self.mapa.castillo.desbloqueado:
+                self.mensajes.agregar(
+                    "La puerta está sellada. Derrota a todos los enemigos de la zona."
+                )
+            elif self.mapa.castillo.jefe and not self.mapa.castillo.jefe.derrotado:
+                jefe = self.mapa.castillo.jefe
+                jefe.activo = True
+                self.batalla = Batalla(
+                    self.jugador, jefe, self.mensajes,
+                    self.sistema_misiones,
+                    recompensas_habilitadas=not self.modo_prueba,
+                )
+            else:
+                self.mensajes.agregar(
+                    "El castillo está en silencio. Ya venciste al jefe final."
+                )
+        elif (casa := self._casa_cercana()) is not None:
+            self._entrar_casa(casa)
+        elif (
+            self.mapa.generador_curacion
+            and self.mapa.generador_curacion.cerca_de(self.jugador)
+            and not any(
+                puerta.cerca_de(self.jugador)
+                for puerta in self.mapa.puertas
+            )
+        ):
+            vida_anterior = self.jugador.vida
+            self.jugador.vida = min(
+                self.jugador.vida_maxima, self.jugador.vida + 10,
+            )
+            recuperada = self.jugador.vida - vida_anterior
+            if recuperada:
+                self.mensajes.agregar(
+                    f"El generador distorsionado restauró {recuperada} HP."
+                )
+            else:
+                self.mensajes.agregar("El generador ya está cargado. Tienes toda tu vida.")
+        elif (
+            any(puerta.cerca_de(self.jugador) for puerta in self.mapa.puertas)
+            and not (
+                self.mapa.mundo_id == 1
+                and self._jugador_cerca_roca()
+            )
+        ):
+            puerta = next(puerta for puerta in self.mapa.puertas
+                          if puerta.cerca_de(self.jugador))
+            destino = puerta.destino
+            if destino == 7 and not (
+                self.official_world7_unlocked
+                or self.modo_prueba and self.rock_test_access_unlocked
+            ):
+                self.mensajes.agregar(
+                    "El acceso oficial al mundo final requiere completar el 100%. "
+                    "Usa la roca para la visita de prueba."
+                )
+            elif destino == 8 and not (
+                self.official_world8_unlocked
+                or self.modo_prueba and self.rock_test_access_unlocked
+            ):
+                self.mensajes.agregar(
+                    "El Mundo 8 se abre al derrotar oficialmente al jefe del Mundo 7."
+                )
+            elif self.mundos.transicionar(
+                self.jugador, destino, puerta,
+                modo_prueba=self.modo_prueba,
+            ):
+                self._al_cambiar_mundo(
+                    destino, modo_prueba=self.mundos.modo_prueba,
+                )
+        elif self.mapa.elemento_secreto and pygame.Rect(
+            self.jugador.x, self.jugador.y,
+            self.jugador.ancho, self.jugador.alto,
+        ).inflate(TILE_SIZE, TILE_SIZE).colliderect(self.mapa.elemento_secreto.rect):
+            elemento = self.mapa.elemento_secreto
+            acceso_cerrado = False
+            if self.mapa.mundo_id == 1:
+                elemento.interacciones = min(30, elemento.interacciones + 1)
+                self.rock_interaction_count = min(
+                    30, self.rock_interaction_count + 1,
+                )
+            else:
+                elemento.interacciones += 1
+            frases_roca = (
+                "La roca no responde.",
+                "La roca sigue ahí.",
+                "¿Acabas de hablar con una roca?",
+                "La roca parece ligeramente ofendida.",
+            )
+            self.mensajes.agregar(
+                frases_roca[
+                    (elemento.interacciones - 1) % len(frases_roca)
+                ]
+            )
+            if self.mapa.mundo_id == 1 \
+                    and self.rock_interaction_count % 5 == 0 \
+                    and self.rock_interaction_count < 30:
+                self.mensajes.agregar(
+                    f"Interacciones: {self.rock_interaction_count}/30"
+                )
+            if self.mapa.mundo_id == 1:
+                self.sistema_misiones.registrar_evento(
+                    "piedra", self.mapa.mundo_id,
+                    evento_id=(
+                        self.mapa.mundo_id, elemento.interacciones,
+                    ),
+                )
+            else:
+                self.sistema_misiones.registrar_evento(
+                    "camino_secreto", self.mapa.mundo_id,
+                    evento_id=(
+                        self.mapa.mundo_id, elemento.interacciones,
+                    ),
+                )
+            if self.mapa.mundo_id == 1 \
+                    and self.rock_interaction_count == 25 \
+                    and not self.rock_test_access_unlocked:
+                self.rock_test_access_unlocked = True
+                self.mensajes.agregar(
+                    "Modo de prueba disponible: cruza el portal junto a la roca. "
+                    "Se cerrará tras 5 interacciones más con ella."
+                )
+                self._crear_portal_prueba()
+                self.guardar_partida(mostrar=False)
+            elif self.mapa.mundo_id == 1 \
+                    and self.rock_interaction_count == 30 \
+                    and self.rock_test_access_unlocked:
+                self.rock_test_access_unlocked = False
+                self._test_portal = None
+                self.mensajes.agregar(
+                    "El acceso temporal al modo de prueba se cerró."
+                )
+                acceso_cerrado = True
+                self.guardar_partida(mostrar=False)
+            self.sistema_misiones.registrar_evento(
+                "secreto", self.mapa.mundo_id,
+                evento_id=(
+                    self.mapa.mundo_id, elemento.interacciones,
+                ),
+                mensajes=self.mensajes,
+            )
+            if not elemento.recompensado:
+                if elemento.interacciones >= 3:
+                    elemento.recompensado = True
+                    self.jugador.sistema_niveles.agregar_experiencia(
+                        self.jugador, 15, self.mensajes,
+                    )
+                    self.mensajes.agregar(
+                        "La piedra se rió. No preguntaste por qué. +15 EXP."
+                    )
+                else:
+                    self.mensajes.agregar(
+                        f"La piedra parece normal... ({elemento.interacciones}/3)"
+                    )
+            else:
+                self.mensajes.agregar(
+                    "La roca ya reveló todo lo que tenía."
+                    if self.mapa.mundo_id == 1
+                    else "La piedra guarda silencio."
+                )
+            self._actualizar_porcentaje()
+            if self.mapa.mundo_id == 1 \
+                    and self.rock_interaction_count == 30 \
+                    and not self.rock_cinematic_seen:
+                self._iniciar_cinematica_roca(acceso_cerrado)
+                self.guardar_partida(mostrar=False)
+            else:
+                self.guardar_partida()
+        elif (
+            self.modo_prueba
+            and self.mapa.mundo_id == 8
+            and any(
+                cofre.id == "mundo_8_recompensa_jefe"
+                and not cofre.oculto
+                and pygame.Rect(
+                    self.jugador.x, self.jugador.y,
+                    self.jugador.ancho, self.jugador.alto,
+                ).inflate(TILE_SIZE, TILE_SIZE).colliderect(
+                    pygame.Rect(
+                        cofre.x, cofre.y, TILE_SIZE, TILE_SIZE,
+                    )
+                )
+                for cofre in self.mapa.cofres
+            )
+        ):
+            self.mensajes.agregar(
+                "Cofre de prueba: la recompensa no se entrega en una visita."
+            )
+        else:
+            misiones_antes = self.sistema_misiones.completed_npc_missions
+            cofres_antes = sum(cofre.abierto for cofre in self.mapa.cofres)
+            progreso_mascara_cambio = self.jugador.interactuar(
+                self.mapa.npcs,
+                self.mapa.objetos + self.mapa.cofres,
+                self.mensajes,
+                self.sistema_misiones,
+                on_npc_interaction=self._registrar_interaccion_narrativa,
+            )
+            cofres_despues = sum(cofre.abierto for cofre in self.mapa.cofres)
+            if cofres_despues != cofres_antes:
+                self._actualizar_porcentaje()
+            if self.sistema_misiones.completed_npc_missions != misiones_antes:
+                self._actualizar_porcentaje()
+            if (
+                cofres_despues != cofres_antes
+                or self.sistema_misiones.completed_npc_missions != misiones_antes
+                or progreso_mascara_cambio
+            ):
+                self.guardar_partida()
+
     def procesar_evento(self, evento):
         if self._rock_cinematic_active:
             return
@@ -719,6 +964,18 @@ class EscenarioJuego:
                 if evento.key == pygame.K_BACKSPACE:
                     self.nombre_editando = self.nombre_editando[:-1]
                 elif evento.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    if self.gestor_guardado.existe:
+                        if not self._confirmar_nueva_partida:
+                            self._confirmar_nueva_partida = True
+                            return
+                        try:
+                            self.gestor_guardado.respaldar()
+                        except OSError:
+                            logging.exception("No se pudo respaldar la partida.")
+                            self.mensajes.agregar(
+                                "No se pudo respaldar la partida anterior."
+                            )
+                            return
                     self.jugador.nombre = self.nombre_editando.strip() or "Aventurero"
                     self.pantalla_nombre = False
                     pygame.key.stop_text_input()
@@ -821,246 +1078,7 @@ class EscenarioJuego:
             self.mensajes.avanzar()
             return
         if evento.key == pygame.K_e:
-            if self.mensajes.lista:
-                self.mensajes.avanzar()
-            elif self._interactuar_marcador_mision():
-                return
-            elif self.mapa.mundo_id == 1 and self._test_portal \
-                    and self._test_portal.cerca_de(self.jugador):
-                if self.mundos.transicionar(
-                    self.jugador, 7, self._test_portal, modo_prueba=True,
-                ):
-                    self._al_cambiar_mundo(7, modo_prueba=True)
-            elif self.mapa.castillo and self.mapa.castillo.cerca_de(self.jugador):
-                self.sistema_misiones.registrar_evento(
-                    "castillo", self.mapa.mundo_id,
-                    evento_id=f"mundo_{self.mapa.mundo_id}_castillo",
-                )
-                if self.mapa.mundo_id == 8:
-                    self.sistema_misiones.registrar_evento(
-                        "salon", self.mapa.mundo_id,
-                        evento_id="mundo_8_salon",
-                    )
-                if self.mapa.mundo_id in range(1, 7):
-                    completadas, total = self._progreso_misiones_regulares(
-                        self.mapa.mundo_id,
-                    )
-                    if completadas < total:
-                        self.mensajes.agregar(
-                            "El castillo está cerrado: completa las misiones "
-                            f"no secretas del mundo ({completadas}/{total})."
-                        )
-                    else:
-                        self.mapa.castillo.desbloquear()
-                        self._entrar_sala_castillo()
-                elif not self.mapa.castillo.desbloqueado:
-                    self.mensajes.agregar(
-                        "La puerta está sellada. Derrota a todos los enemigos de la zona."
-                    )
-                elif self.mapa.castillo.jefe and not self.mapa.castillo.jefe.derrotado:
-                    jefe = self.mapa.castillo.jefe
-                    jefe.activo = True
-                    self.batalla = Batalla(
-                        self.jugador, jefe, self.mensajes,
-                        self.sistema_misiones,
-                        recompensas_habilitadas=not self.modo_prueba,
-                    )
-                else:
-                    self.mensajes.agregar(
-                        "El castillo está en silencio. Ya venciste al jefe final."
-                    )
-            elif (casa := self._casa_cercana()) is not None:
-                self._entrar_casa(casa)
-            elif (
-                self.mapa.generador_curacion
-                and self.mapa.generador_curacion.cerca_de(self.jugador)
-                and not any(
-                    puerta.cerca_de(self.jugador)
-                    for puerta in self.mapa.puertas
-                )
-            ):
-                vida_anterior = self.jugador.vida
-                self.jugador.vida = min(
-                    self.jugador.vida_maxima, self.jugador.vida + 10,
-                )
-                recuperada = self.jugador.vida - vida_anterior
-                if recuperada:
-                    self.mensajes.agregar(
-                        f"El generador distorsionado restauró {recuperada} HP."
-                    )
-                else:
-                    self.mensajes.agregar("El generador ya está cargado. Tienes toda tu vida.")
-            elif (
-                any(puerta.cerca_de(self.jugador) for puerta in self.mapa.puertas)
-                and not (
-                    self.mapa.mundo_id == 1
-                    and self._jugador_cerca_roca()
-                )
-            ):
-                puerta = next(puerta for puerta in self.mapa.puertas
-                              if puerta.cerca_de(self.jugador))
-                destino = puerta.destino
-                if destino == 7 and not (
-                    self.official_world7_unlocked
-                    or self.modo_prueba and self.rock_test_access_unlocked
-                ):
-                    self.mensajes.agregar(
-                        "El acceso oficial al mundo final requiere completar el 100%. "
-                        "Usa la roca para la visita de prueba."
-                    )
-                elif destino == 8 and not (
-                    self.official_world8_unlocked
-                    or self.modo_prueba and self.rock_test_access_unlocked
-                ):
-                    self.mensajes.agregar(
-                        "El Mundo 8 se abre al derrotar oficialmente al jefe del Mundo 7."
-                    )
-                elif self.mundos.transicionar(
-                    self.jugador, destino, puerta,
-                    modo_prueba=self.modo_prueba,
-                ):
-                    self._al_cambiar_mundo(
-                        destino, modo_prueba=self.mundos.modo_prueba,
-                    )
-            elif self.mapa.elemento_secreto and pygame.Rect(
-                self.jugador.x, self.jugador.y,
-                self.jugador.ancho, self.jugador.alto,
-            ).inflate(TILE_SIZE, TILE_SIZE).colliderect(self.mapa.elemento_secreto.rect):
-                elemento = self.mapa.elemento_secreto
-                acceso_cerrado = False
-                if self.mapa.mundo_id == 1:
-                    elemento.interacciones = min(30, elemento.interacciones + 1)
-                    self.rock_interaction_count = min(
-                        30, self.rock_interaction_count + 1,
-                    )
-                else:
-                    elemento.interacciones += 1
-                frases_roca = (
-                    "La roca no responde.",
-                    "La roca sigue ahí.",
-                    "¿Acabas de hablar con una roca?",
-                    "La roca parece ligeramente ofendida.",
-                )
-                self.mensajes.agregar(
-                    frases_roca[
-                        (elemento.interacciones - 1) % len(frases_roca)
-                    ]
-                )
-                if self.mapa.mundo_id == 1 \
-                        and self.rock_interaction_count % 5 == 0 \
-                        and self.rock_interaction_count < 30:
-                    self.mensajes.agregar(
-                        f"Interacciones: {self.rock_interaction_count}/30"
-                    )
-                if self.mapa.mundo_id == 1:
-                    self.sistema_misiones.registrar_evento(
-                        "piedra", self.mapa.mundo_id,
-                        evento_id=(
-                            self.mapa.mundo_id, elemento.interacciones,
-                        ),
-                    )
-                else:
-                    self.sistema_misiones.registrar_evento(
-                        "camino_secreto", self.mapa.mundo_id,
-                        evento_id=(
-                            self.mapa.mundo_id, elemento.interacciones,
-                        ),
-                    )
-                if self.mapa.mundo_id == 1 \
-                        and self.rock_interaction_count == 25 \
-                        and not self.rock_test_access_unlocked:
-                    self.rock_test_access_unlocked = True
-                    self.mensajes.agregar(
-                        "Modo de prueba disponible: cruza el portal junto a la roca. "
-                        "Se cerrará tras 5 interacciones más con ella."
-                    )
-                    self._crear_portal_prueba()
-                    self.guardar_partida(mostrar=False)
-                elif self.mapa.mundo_id == 1 \
-                        and self.rock_interaction_count == 30 \
-                        and self.rock_test_access_unlocked:
-                    self.rock_test_access_unlocked = False
-                    self._test_portal = None
-                    self.mensajes.agregar(
-                        "El acceso temporal al modo de prueba se cerró."
-                    )
-                    acceso_cerrado = True
-                    self.guardar_partida(mostrar=False)
-                self.sistema_misiones.registrar_evento(
-                    "secreto", self.mapa.mundo_id,
-                    evento_id=(
-                        self.mapa.mundo_id, elemento.interacciones,
-                    ),
-                    mensajes=self.mensajes,
-                )
-                if not elemento.recompensado:
-                    if elemento.interacciones >= 3:
-                        elemento.recompensado = True
-                        self.jugador.sistema_niveles.agregar_experiencia(
-                            self.jugador, 15, self.mensajes,
-                        )
-                        self.mensajes.agregar(
-                            "La piedra se rió. No preguntaste por qué. +15 EXP."
-                        )
-                    else:
-                        self.mensajes.agregar(
-                            f"La piedra parece normal... ({elemento.interacciones}/3)"
-                        )
-                else:
-                    self.mensajes.agregar(
-                        "La roca ya reveló todo lo que tenía."
-                        if self.mapa.mundo_id == 1
-                        else "La piedra guarda silencio."
-                    )
-                self._actualizar_porcentaje()
-                if self.mapa.mundo_id == 1 \
-                        and self.rock_interaction_count == 30 \
-                        and not self.rock_cinematic_seen:
-                    self._iniciar_cinematica_roca(acceso_cerrado)
-                    self.guardar_partida(mostrar=False)
-                else:
-                    self.guardar_partida()
-            elif (
-                self.modo_prueba
-                and self.mapa.mundo_id == 8
-                and any(
-                    cofre.id == "mundo_8_recompensa_jefe"
-                    and not cofre.oculto
-                    and pygame.Rect(
-                        self.jugador.x, self.jugador.y,
-                        self.jugador.ancho, self.jugador.alto,
-                    ).inflate(TILE_SIZE, TILE_SIZE).colliderect(
-                        pygame.Rect(
-                            cofre.x, cofre.y, TILE_SIZE, TILE_SIZE,
-                        )
-                    )
-                    for cofre in self.mapa.cofres
-                )
-            ):
-                self.mensajes.agregar(
-                    "Cofre de prueba: la recompensa no se entrega en una visita."
-                )
-            else:
-                misiones_antes = self.sistema_misiones.completed_npc_missions
-                cofres_antes = sum(cofre.abierto for cofre in self.mapa.cofres)
-                progreso_mascara_cambio = self.jugador.interactuar(
-                    self.mapa.npcs,
-                    self.mapa.objetos + self.mapa.cofres,
-                    self.mensajes,
-                    self.sistema_misiones,
-                    on_npc_interaction=self._registrar_interaccion_narrativa,
-                )
-                cofres_despues = sum(cofre.abierto for cofre in self.mapa.cofres)
-                if cofres_despues != cofres_antes:
-                    self._actualizar_porcentaje()
-                if self.sistema_misiones.completed_npc_missions != misiones_antes:
-                    self._actualizar_porcentaje()
-                if (
-                    cofres_despues != cofres_antes
-                    or self.sistema_misiones.completed_npc_missions != misiones_antes
-                    or progreso_mascara_cambio
-                ):
-                    self.guardar_partida()
+            self._interactuar()
         elif evento.key == pygame.K_p:
             if self.nino:
                 if self.nino.quedarse():
@@ -1566,7 +1584,7 @@ class EscenarioJuego:
             mision
             for mision in self.sistema_misiones.misiones.values()
             if mision.id.startswith("expansion_M")
-            and mision.mundo_id in range(1, 9)
+            and mision.mundo_id in mundos_objetivo
         ]
         cofres_objetivo = [
             cofre
@@ -1583,7 +1601,7 @@ class EscenarioJuego:
         misiones = sum(mision.completada for mision in misiones_objetivo)
         cofres = sum(cofre.abierto for cofre in cofres_objetivo)
         secretos = sum(secreto.recompensado for secreto in secretos_objetivo)
-        maximo = 6 + 80 + 26 + 5
+        maximo = 6 + TOTAL_MISIONES_PROGRESO + 26 + 5
         conseguido = mundos + misiones + cofres + secretos
         self.progreso_normal_porcentaje = round(100 * conseguido / maximo, 2)
         self.progreso_porcentaje = self.progreso_normal_porcentaje
@@ -1636,7 +1654,7 @@ class EscenarioJuego:
             )
         self.all_content_granted = True
         self.mensajes.agregar(
-            "Contenido de prueba desbloqueado: armas, armaduras, objetos y recursos."
+            "Contenido especial desbloqueado: armas, armaduras, objetos y recursos."
         )
         return True
 
@@ -1696,9 +1714,13 @@ class EscenarioJuego:
         color = (55, 55, 55) if self.nombre_editando else (135, 135, 135)
         entrada = self.font_nombre_texto.render(nombre, True, color)
         self.ventana.blit(entrada, (campo.x + 12, campo.y + 7))
-        for indice, texto_ayuda in enumerate(
-            ("ENTER: comenzar", "F9: cargar partida guardada"),
-        ):
+        if self._confirmar_nueva_partida:
+            ayudas = ("ENTER otra vez: empezar de cero", "F9: continuar mi partida")
+        elif self.gestor_guardado.existe:
+            ayudas = ("F9: continuar partida", "ENTER: partida nueva")
+        else:
+            ayudas = ("ENTER: comenzar",)
+        for indice, texto_ayuda in enumerate(ayudas):
             ayuda = self.font_nombre_texto.render(
                 texto_ayuda, True, (235, 220, 180),
             )

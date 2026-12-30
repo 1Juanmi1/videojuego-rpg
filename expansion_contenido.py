@@ -110,7 +110,7 @@ MISIONES_NUEVAS = (
     (1, "Problemas con las Piedras", "recolectar", ("Piedra lisa", "Piedra brillante"), 8, 30, "Recolecta 8 piedras."),
     (1, "La Gallina Desaparecida", "recolectar", "Gallina escondida", 1, 40, "Encuentra la gallina oculta en el bosque."),
     (1, "Madera para Reparaciones", "recolectar", ("Tronco pequeño", "Tronco viejo"), 10, 50, "Recolecta 10 troncos."),
-    (1, "Primer Entrenamiento", "enemigo", "debil", 5, 50, "Derrota 5 enemigos débiles."),
+    (1, "Primer Entrenamiento", "enemigo", "debil", 4, 50, "Derrota 4 enemigos débiles."),
     (1, "El Cofre Perdido", "cofre_oculto", None, 1, 60, "Encuentra un cofre oculto."),
     (1, "El Camino Bloqueado", "enemigo", None, 8, 70, "Derrota 8 enemigos del bosque."),
     (2, "Agua Escasa", "recolectar", "Cantimplora", 5, 25, "Encuentra 5 objetos relacionados con agua."),
@@ -151,13 +151,13 @@ MISIONES_NUEVAS = (
     (5, "La Reina", "mision", None, 1, 45, "Completa una misión entregada por un habitante."),
     (5, "Tablero Secreto", "camino_secreto", None, 1, 45, "Encuentra una zona oculta del tablero."),
     (5, "Cofre del Rey", "cofre_oculto", None, 1, 50, "Encuentra el cofre del rey."),
-    (5, "Jaque Mate", "enemigo", None, 15, 75, "Derrota 15 enemigos."),
+    (5, "Jaque Mate", "enemigo", None, 13, 75, "Derrota 13 enemigos."),
     (5, "Rey del Tablero", "jefe", None, 1, 100, "Derrota al rey del tablero."),
     (6, "Árboles Perdidos", "recolectar", "Hoja antigua", 5, 35, "Encuentra 5 árboles especiales siguiendo sus hojas."),
     (6, "Madera Antigua", "recolectar", "Madera", 15, 50, "Recolecta 15 troncos antiguos."),
     (6, "La Cueva", "camino_secreto", None, 1, 40, "Encuentra una cueva escondida."),
     (6, "La Planta Misteriosa", "recolectar", "Semilla del bosque", 1, 40, "Encuentra una planta rara."),
-    (6, "Cazador del Bosque", "enemigo", None, 15, 75, "Derrota 15 enemigos del bosque."),
+    (6, "Cazador del Bosque", "enemigo", None, 13, 75, "Derrota 13 enemigos del bosque."),
     (6, "Berries Antiguas", "recolectar", ("Baya azul", "Baya roja"), 10, 45, "Recolecta 10 berries antiguas."),
     (6, "El Guardián del Árbol", "hablar", "npc_oculto", 1, 50, "Encuentra y habla con el NPC escondido."),
     (6, "Camino Perdido", "camino_secreto", None, 1, 45, "Encuentra una ruta secreta."),
@@ -184,6 +184,9 @@ MISIONES_NUEVAS = (
     (8, "Antes del Final", "guardianes", None, 15, 100, "Derrota a todos los guardianes."),
     (8, "El Jefe Final", "jefe", None, 1, 500, "Derrota al jefe final y reclama su recompensa."),
 )
+
+# Misiones que cuentan para el 100 % oficial (mundos 1 a 6).
+TOTAL_MISIONES_PROGRESO = sum(1 for mision in MISIONES_NUEVAS if mision[0] <= 6)
 
 
 ARMAS_NUEVAS = (

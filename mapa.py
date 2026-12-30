@@ -1137,9 +1137,11 @@ class Mapa:
             if npc is not None:
                 entidades_npc.add(npc)
                 npc.oculto = True
+                npc.en_casa = True
             if cofre is not None:
                 entidades_cofre.add(cofre)
                 cofre.oculto = True
+                cofre.en_casa = True
 
     def _generar_asentamiento_expandido(self):
         configuracion = CONFIGS[self.mundo_id]

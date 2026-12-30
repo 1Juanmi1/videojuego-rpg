@@ -207,6 +207,21 @@ class SistemaMisiones:
             )
         return False
 
+    def reparar_progreso(self):
+        """Pone al día las misiones activas que quedaron atrasadas."""
+        for mision in tuple(self.misiones.values()):
+            if not mision.activa or mision.completada:
+                continue
+            total = sum(
+                cantidad
+                for tipo, mundo_id, cantidad, objetivo, _ in self._historial_eventos
+                if self._evento_aplica(mision, tipo, mundo_id, objetivo)
+            )
+            if total > mision.progreso:
+                self._aplicar_evento_a_mision(
+                    mision, total - mision.progreso, None,
+                )
+
     def _reproducir_historial(self, mision):
         for tipo, mundo_id, cantidad, objetivo, _evento_id in tuple(
             self._historial_eventos

@@ -3,10 +3,14 @@ import logging
 import math
 import os
 from pathlib import Path
+import shutil
 import tempfile
+import time
 
 import pygame
 
+from enemigos import TIPOS_ENEMIGOS
+from misiones import SistemaMisiones
 from objetos import Objeto, SPRITES_POR_NOMBRE
 from rutas import (
     NOMBRE_GUARDADO, migrar_guardado_anterior, ruta_datos_usuario,
@@ -32,6 +36,15 @@ class GestorGuardado:
     @property
     def existe(self):
         return self.ruta.is_file()
+
+    def respaldar(self):
+        """Copia la partida actual antes de empezar una nueva."""
+        if not self.existe:
+            return None
+        marca = time.strftime("%Y%m%d_%H%M%S")
+        destino = self.ruta.with_name(f"{self.ruta.stem}_respaldo_{marca}.json")
+        shutil.copy2(self.ruta, destino)
+        return destino
 
     def guardar(self, juego):
         datos = self._serializar(juego)
@@ -64,6 +77,11 @@ class GestorGuardado:
             logging.exception("No se pudo leer la partida guardada: %s", error)
             raise ValueError("El archivo de guardado no es válido.") from error
         datos = self._validar_datos(datos)
+        # Salir del perfil de prueba antes de cargar, para no mezclar estados.
+        juego._restaurar_perfil_normal_prueba()
+        juego.batalla = None
+        juego.en_casa = False
+        juego.casa_actual = None
         self._restaurar(juego, datos)
         return True
 
@@ -145,6 +163,10 @@ class GestorGuardado:
                 list(clave) for clave in juego.sistema_misiones._eventos_registrados
             ],
             "cofres_abiertos": sorted(juego.sistema_misiones.cofres_abiertos),
+            "historial_eventos": [
+                list(entrada)
+                for entrada in juego.sistema_misiones._historial_eventos
+            ],
             "companero": {
                 "desbloqueado": juego.nino is not None,
                 "sigue": juego.nino.sigue if juego.nino else True,
@@ -937,6 +959,7 @@ class GestorGuardado:
         if not datos.get("official_world8_unlocked", False):
             juego.mundos.mundos_desbloqueados.discard(8)
 
+        juego.sistema_misiones = SistemaMisiones(jugador)
         for mapa in juego.mundos.mundos.values():
             for mision in mapa.misiones:
                 juego.sistema_misiones.registrar(mision)
@@ -972,6 +995,14 @@ class GestorGuardado:
         juego.sistema_misiones.mundos_descubiertos = set(
             datos.get("mundos_descubiertos", (1,)),
         )
+        historial = _leer_historial(datos.get("historial_eventos"))
+        if historial is None:
+            historial = _reconstruir_historial(
+                juego.sistema_misiones._eventos_registrados,
+                juego.mundos.mundos,
+            )
+        juego.sistema_misiones._historial_eventos = historial
+        juego.sistema_misiones.reparar_progreso()
 
         companero = datos.get("companero", {})
         juego.nino = None
@@ -1113,7 +1144,9 @@ class GestorGuardado:
             if cofre.id in cofres_abiertos:
                 cofre.abierto = True
                 cofre.recogido = True
-            cofre.oculto = cofre.id in cofres_ocultos
+            cofre.oculto = (
+                cofre.id in cofres_ocultos or getattr(cofre, "en_casa", False)
+            )
 
         enemigos_derrotados = set(estado.get("enemigos_derrotados", ()))
         for enemigo in mapa.enemigos:
@@ -1181,6 +1214,57 @@ class GestorGuardado:
                 cofre.recogido = True
             else:
                 cofre.oculto = bool(valor.get("oculto", True))
+
+
+def _leer_historial(entradas):
+    """Devuelve el historial guardado, o None si la partida no lo tiene."""
+    if not isinstance(entradas, list):
+        return None
+    historial = []
+    for entrada in entradas:
+        try:
+            tipo, mundo_id, cantidad, objetivo, evento_id = entrada
+            historial.append((
+                str(tipo),
+                None if mundo_id is None else int(mundo_id),
+                max(1, int(cantidad)),
+                _hacer_hashable(objetivo),
+                _hacer_hashable(evento_id),
+            ))
+        except (TypeError, ValueError, OverflowError):
+            continue
+    return historial
+
+
+def _reconstruir_historial(eventos, mapas):
+    """Recupera el historial de partidas antiguas a partir de sus eventos."""
+    cantidades = {}
+    roles = {}
+    for mapa in mapas.values():
+        for cofre in mapa.cofres:
+            for objeto in cofre.contenido:
+                cantidades[(cofre.id, objeto.nombre)] = objeto.quantity
+        for npc in mapa.npcs:
+            roles[npc.id] = npc.rol or npc.id
+
+    historial = []
+    for tipo, mundo_id, evento_id in eventos:
+        if evento_id is None:
+            continue
+        cantidad, objetivo = 1, None
+        compuesto = isinstance(evento_id, tuple) and len(evento_id) == 2
+        if tipo == "recolectar" and compuesto:
+            objetivo = evento_id[1]
+            cantidad = cantidades.get(evento_id, 1)
+        elif tipo in ("enemigo", "jefe", "guardianes"):
+            enemigo = TIPOS_ENEMIGOS.get(str(evento_id).rsplit("_", 1)[0])
+            objetivo = enemigo.categoria if enemigo else None
+        elif tipo in ("hablar", "comercio") and compuesto:
+            objetivo = roles.get(evento_id[0], evento_id[0])
+        elif tipo in ("anomalia", "objeto_distorsionado", "pieza"):
+            objetivo = tipo
+        historial.append((tipo, mundo_id, cantidad, objetivo, evento_id))
+    return historial
 
 
 def _hacer_hashable(valor):

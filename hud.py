@@ -1,5 +1,7 @@
 import pygame
 
+from expansion_contenido import TOTAL_MISIONES_PROGRESO
+
 class HUD:
     def __init__(self, personaje, ancho_pantalla, alto_pantalla):
         self.personaje = personaje
@@ -398,7 +400,8 @@ class HUD:
         )
         misiones = [
             mision for mision in sistema_misiones.misiones.values()
-            if mision.mundo_id in (3, 4, 5, 6)
+            if mision.id.startswith("expansion_M")
+            and mision.mundo_id in (1, 2, 3, 4, 5, 6)
         ]
         misiones_completadas = sum(mision.completada for mision in misiones)
         cofres_abiertos = sum(
@@ -434,7 +437,7 @@ class HUD:
             ("DIARIO DEL EXPLORADOR", (250, 220, 145)),
             (f"Mundos oficiales: {len(mundos.mundos_visitados & {1, 2, 3, 4, 5, 6})}/6", (245, 245, 245)),
             (f"Progreso oficial: {total_progreso:.1f}%", (245, 245, 245)),
-            (f"Misiones completadas: {misiones_completadas}/80", (245, 245, 245)),
+            (f"Misiones completadas: {misiones_completadas}/{TOTAL_MISIONES_PROGRESO}", (245, 245, 245)),
             (f"NPC conocidos: {npc_conocidos_oficiales}/48", (245, 245, 245)),
             (f"Cofres abiertos: {cofres_abiertos}/26", (245, 245, 245)),
             (f"Secretos oficiales: {secretos}/5", (245, 245, 245)),

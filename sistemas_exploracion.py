@@ -19,7 +19,8 @@ class SistemaObjetosOcultos:
         for objeto in objetos:
             if not objeto.oculto or objeto.recogido:
                 continue
-            if getattr(objeto, "revelar_solo_jefe", False):
+            if getattr(objeto, "revelar_solo_jefe", False) \
+                    or getattr(objeto, "en_casa", False):
                 continue
             ubicacion = pygame.Vector2(objeto.x + 15, objeto.y + 15)
             distancia = centro.distance_to(ubicacion)
