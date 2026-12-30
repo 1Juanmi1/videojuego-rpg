@@ -4,6 +4,7 @@ import random
 import pygame
 
 from ajustesjuego import TILE_SIZE
+from casillas import casillas_de
 from biomas import BIOMAS_POR_MUNDO
 from recursos import cargar_sprite, cargar_sprite_bioma
 
@@ -314,10 +315,7 @@ class GeneradorEnemigos:
                 zona = self.dificultad.zona_para(x, y, inicio)
                 zonas.setdefault(zona, []).append((x, y))
 
-        ocupadas = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE)
-            for npc in self.mapa.npcs
-        }
+        ocupadas = casillas_de(self.mapa.npcs)
         ocupadas.update(
             (objeto.x // TILE_SIZE, objeto.y // TILE_SIZE)
             for objeto in self.mapa.objetos
@@ -402,10 +400,7 @@ class GeneradorEnemigos:
         centro_x = castillo.rect.centerx // TILE_SIZE
         centro_y = castillo.rect.centery // TILE_SIZE
         zona_protegida = castillo.rect.inflate(TILE_SIZE * 2, TILE_SIZE * 2)
-        ocupadas = {
-            (puerta.x // TILE_SIZE, puerta.y // TILE_SIZE)
-            for puerta in getattr(self.mapa, "puertas", ())
-        }
+        ocupadas = casillas_de(getattr(self.mapa, "puertas", ()))
         ocupadas.update(
             (npc.x // TILE_SIZE, npc.y // TILE_SIZE)
             for npc in self.mapa.npcs

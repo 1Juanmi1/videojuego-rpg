@@ -4,9 +4,8 @@ import pygame
 
 import sonidos
 
-from ajustesjuego import TILE_SIZE
 from objetos import Objeto, registrar_desbloqueo
-from recursos import cargar_sprite, cargar_sprite_bioma
+from recursos import cargar_sprite_bioma
 from biomas import PANELES_COFRES_POR_MUNDO
 
 

@@ -61,3 +61,16 @@ def test_habitantes_de_casas_no_aparecen_fuera(juego):
             juego.jugador, [npc], juego.mensajes, None, ahora,
         )
     assert npc.oculto
+
+
+def test_se_puede_seguir_jugando_despues_de_cargar(juego):
+    juego.jugador.x, juego.jugador.y = 1200, 1200
+    juego.guardar_partida()
+    for mundo_guardado in (False, True):
+        if mundo_guardado:
+            viajar(juego, 2)
+            viajar(juego, 1)
+        assert juego.cargar_partida()
+        for _ in range(3):
+            juego.actualizar(16)
+            juego.dibujar()

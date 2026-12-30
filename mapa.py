@@ -1,6 +1,7 @@
 import pygame
 import random
 from ajustesjuego import TILE_SIZE
+from casillas import casillas_de, casillas_de_rect
 from npc import NPC
 from objetos import Objeto
 from misiones import Mision
@@ -14,9 +15,12 @@ from recursos import (
 )
 from cofres import Cofre
 from expansion_contenido import (
-    ARMADURAS_NUEVAS, ARMAS_NUEVAS, COLECCIONABLES_POR_MUNDO,
-    MISIONES_NUEVAS, RECOMPENSAS_MISIONES_EQUIPO,
-    crear_armaduras_nuevas, crear_armas_nuevas, crear_equipo,
+    COLECCIONABLES_POR_MUNDO,
+    MISIONES_NUEVAS,
+    RECOMPENSAS_MISIONES_EQUIPO,
+    crear_armaduras_nuevas,
+    crear_armas_nuevas,
+    crear_equipo,
     crear_objetos_coleccion,
 )
 from marcadores_mision import MarcadorMision
@@ -686,10 +690,7 @@ class Mapa:
         self._crear_castillo_mundo()
 
     def _crear_npc_oculto(self):
-        ocupadas = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE)
-            for npc in self.npcs
-        }
+        ocupadas = casillas_de(self.npcs)
         ocupadas.update(
             (casa_x + dx, casa_y + dy)
             for casa_x, casa_y in self.house_anchors
@@ -721,17 +722,7 @@ class Mapa:
             for x in range(casa_x, casa_x + 4)
         )
         if self.castillo is not None:
-            ocupadas.update(
-                (x, y)
-                for y in range(
-                    self.castillo.rect.top // TILE_SIZE,
-                    self.castillo.rect.bottom // TILE_SIZE,
-                )
-                for x in range(
-                    self.castillo.rect.left // TILE_SIZE,
-                    self.castillo.rect.right // TILE_SIZE,
-                )
-            )
+            ocupadas.update(casillas_de_rect(self.castillo.rect))
         centros = getattr(self, "centros_aldeas", ())
         centro = (
             centros[(self.mundo_id // 2) % len(centros)]
@@ -871,26 +862,14 @@ class Mapa:
                     archivo_sprite="berries.png", healing=3, quantity=3,
                     descripcion="Comida para el mercader hambriento.",
                 ))
-        ocupadas = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE) for npc in self.npcs
-        }
+        ocupadas = casillas_de(self.npcs)
         ocupadas.update(
             (cofre.x // TILE_SIZE, cofre.y // TILE_SIZE)
             for cofre in self.cofres
         )
         ocupadas.update(self.house_anchors)
         if self.castillo is not None:
-            ocupadas.update(
-                (x, y)
-                for y in range(
-                    self.castillo.rect.top // TILE_SIZE,
-                    self.castillo.rect.bottom // TILE_SIZE,
-                )
-                for x in range(
-                    self.castillo.rect.left // TILE_SIZE,
-                    self.castillo.rect.right // TILE_SIZE,
-                )
-            )
+            ocupadas.update(casillas_de_rect(self.castillo.rect))
         casilla = self._buscar_casilla_objeto(ocupadas)
         if casilla is None:
             raise RuntimeError(
@@ -906,26 +885,14 @@ class Mapa:
         self.cofres.append(cofre)
 
     def _crear_cofre_oculto_mision(self):
-        ocupadas = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE) for npc in self.npcs
-        }
+        ocupadas = casillas_de(self.npcs)
         ocupadas.update(
             (cofre.x // TILE_SIZE, cofre.y // TILE_SIZE)
             for cofre in self.cofres
         )
         ocupadas.update(self.house_anchors)
         if self.castillo is not None:
-            ocupadas.update(
-                (x, y)
-                for y in range(
-                    self.castillo.rect.top // TILE_SIZE,
-                    self.castillo.rect.bottom // TILE_SIZE,
-                )
-                for x in range(
-                    self.castillo.rect.left // TILE_SIZE,
-                    self.castillo.rect.right // TILE_SIZE,
-                )
-            )
+            ocupadas.update(casillas_de_rect(self.castillo.rect))
         casilla = self._buscar_casilla_objeto(ocupadas)
         if casilla is None:
             raise RuntimeError(
@@ -955,9 +922,7 @@ class Mapa:
     def _crear_jefe_de_mision(self):
         if self.mundo_id not in (2, 3, 4, 5, 6):
             return
-        ocupadas = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE) for npc in self.npcs
-        }
+        ocupadas = casillas_de(self.npcs)
         ocupadas.update(
             (cofre.x // TILE_SIZE, cofre.y // TILE_SIZE)
             for cofre in self.cofres
@@ -971,17 +936,7 @@ class Mapa:
             for puerta in self.puertas
         )
         if self.castillo is not None:
-            ocupadas.update(
-                (x, y)
-                for y in range(
-                    self.castillo.rect.top // TILE_SIZE,
-                    self.castillo.rect.bottom // TILE_SIZE,
-                )
-                for x in range(
-                    self.castillo.rect.left // TILE_SIZE,
-                    self.castillo.rect.right // TILE_SIZE,
-                )
-            )
+            ocupadas.update(casillas_de_rect(self.castillo.rect))
         x, y = self._buscar_posicion_libre(
             (self.ancho // 2, self.alto // 2 + 10), ocupadas,
         )
@@ -999,9 +954,7 @@ class Mapa:
             5: {"pieza": 1},
             7: {"anomalia": 5, "objeto_distorsionado": 5},
         }.get(self.mundo_id, {})
-        ocupadas = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE) for npc in self.npcs
-        }
+        ocupadas = casillas_de(self.npcs)
         ocupadas.update(
             (cofre.x // TILE_SIZE, cofre.y // TILE_SIZE)
             for cofre in self.cofres
@@ -1167,10 +1120,6 @@ class Mapa:
         ocupadas = set()
         for indice, (nombre, genero, dialogo) in enumerate(configuracion.npc):
             centro = self.centros_aldeas[indice // 4]
-            zona_castillo = (
-                self.castillo.rect.inflate(TILE_SIZE * 2, TILE_SIZE * 2)
-                if self.castillo else None
-            )
             candidatos = [
                 (x, y)
                 for y in range(max(2, centro[1] - 9), min(self.alto - 2, centro[1] + 10))
@@ -1253,9 +1202,7 @@ class Mapa:
     def _generar_formaciones_de_paredes(self, densidad):
         intentos = round(self.ancho * self.alto * densidad / 12)
         centros = getattr(self, "centros_aldeas", ())
-        ocupados = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE) for npc in self.npcs
-        }
+        ocupados = casillas_de(self.npcs)
         for _ in range(intentos):
             x = random.randint(2, self.ancho - 3)
             y = random.randint(2, self.alto - 3)
@@ -1266,9 +1213,7 @@ class Mapa:
             self.tiles[y][x] = 1
 
     def generar_cofres(self):
-        ocupadas = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE) for npc in self.npcs
-        }
+        ocupadas = casillas_de(self.npcs)
         ocupadas.update(
             (objeto.x // TILE_SIZE, objeto.y // TILE_SIZE)
             for objeto in self.objetos
@@ -1321,10 +1266,7 @@ class Mapa:
     def generar_objetos_ocultos(self):
         if self.mundo_id >= 3:
             return
-        ocupadas = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE)
-            for npc in self.npcs
-        }
+        ocupadas = casillas_de(self.npcs)
         ocupadas.update(
             (cofre.x // TILE_SIZE, cofre.y // TILE_SIZE)
             for cofre in self.cofres
@@ -1334,17 +1276,7 @@ class Mapa:
             for objeto in self.objetos
         )
         if self.castillo is not None:
-            ocupadas.update(
-                (x, y)
-                for y in range(
-                    self.castillo.rect.top // TILE_SIZE,
-                    self.castillo.rect.bottom // TILE_SIZE,
-                )
-                for x in range(
-                    self.castillo.rect.left // TILE_SIZE,
-                    self.castillo.rect.right // TILE_SIZE,
-                )
-            )
+            ocupadas.update(casillas_de_rect(self.castillo.rect))
         botin = (
             (
                 "Hacha escondida", 2, 1.5,
@@ -1443,10 +1375,7 @@ class Mapa:
         raise RuntimeError("No se encontró una casilla libre para la puerta.")
 
     def _crear_puertas(self):
-        ocupadas = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE)
-            for npc in self.npcs
-        }
+        ocupadas = casillas_de(self.npcs)
         ocupadas.update(
             (objeto.x // TILE_SIZE, objeto.y // TILE_SIZE)
             for objeto in self.objetos
@@ -1456,17 +1385,7 @@ class Mapa:
             for cofre in self.cofres
         )
         if self.castillo is not None:
-            ocupadas.update(
-                (x, y)
-                for y in range(
-                    self.castillo.rect.top // TILE_SIZE,
-                    self.castillo.rect.bottom // TILE_SIZE,
-                )
-                for x in range(
-                    self.castillo.rect.left // TILE_SIZE,
-                    self.castillo.rect.right // TILE_SIZE,
-                )
-            )
+            ocupadas.update(casillas_de_rect(self.castillo.rect))
         ocupadas.update(
             (enemigo.x // TILE_SIZE, enemigo.y // TILE_SIZE)
             for enemigo in getattr(self, "enemigos", ())
@@ -1493,10 +1412,7 @@ class Mapa:
     def _crear_elemento_secreto(self):
         if self.mundo_id in (7, 8):
             return None
-        ocupadas = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE)
-            for npc in self.npcs
-        }
+        ocupadas = casillas_de(self.npcs)
         ocupadas.update(
             (puerta.x // TILE_SIZE, puerta.y // TILE_SIZE)
             for puerta in self.puertas
@@ -1517,10 +1433,7 @@ class Mapa:
     def _crear_generador_curacion(self):
         if self.mundo_id not in (7, 8):
             return None
-        ocupadas = {
-            (npc.x // TILE_SIZE, npc.y // TILE_SIZE)
-            for npc in self.npcs
-        }
+        ocupadas = casillas_de(self.npcs)
         ocupadas.update(
             (puerta.x // TILE_SIZE, puerta.y // TILE_SIZE)
             for puerta in self.puertas
@@ -1530,17 +1443,7 @@ class Mapa:
             for cofre in self.cofres
         )
         if self.castillo is not None:
-            ocupadas.update(
-                (x, y)
-                for y in range(
-                    self.castillo.rect.top // TILE_SIZE - 1,
-                    self.castillo.rect.bottom // TILE_SIZE + 1,
-                )
-                for x in range(
-                    self.castillo.rect.left // TILE_SIZE - 1,
-                    self.castillo.rect.right // TILE_SIZE + 1,
-                )
-            )
+            ocupadas.update(casillas_de_rect(self.castillo.rect, 1))
         x, y = self._buscar_posicion_libre(
             (
                 self.ancho - 14 if self.mundo_id == 7 else self.ancho // 2 + 2,

@@ -942,12 +942,13 @@ class GestorGuardado:
                     juego.mundos._mapa_prueba
                 )
         juego.mapa = juego.mundos.actual
-        jugador.x = float(jugador_datos["x"])
-        jugador.y = float(jugador_datos["y"])
+        # El mapa trabaja con píxeles enteros: con decimales el juego se cierra.
+        jugador.x = round(float(jugador_datos["x"]))
+        jugador.y = round(float(jugador_datos["y"]))
         jugador.spawn_x = jugador.x
         jugador.spawn_y = jugador.y
         juego.mundos.posiciones = {
-            int(k): (float(v[0]), float(v[1]))
+            int(k): (round(float(v[0])), round(float(v[1])))
             for k, v in datos.get("posiciones_mundo", {}).items()
         }
         juego.mundos.mundos_visitados = set(datos.get("mundos_visitados", (1,)))
@@ -1123,14 +1124,16 @@ class GestorGuardado:
             if completadas == total:
                 juego.en_sala_castillo = True
                 juego.posicion_regreso_castillo = (
-                    float(regreso[0]), float(regreso[1]),
+                    round(float(regreso[0])), round(float(regreso[1])),
                 )
                 mapa_actual.castillo.desbloquear()
                 jugador.spawn_x, jugador.spawn_y = (
                     juego.posicion_regreso_castillo
                 )
             else:
-                jugador.x, jugador.y = float(regreso[0]), float(regreso[1])
+                jugador.x, jugador.y = (
+                    round(float(regreso[0])), round(float(regreso[1])),
+                )
                 jugador.spawn_x, jugador.spawn_y = jugador.x, jugador.y
         caja_jugador = pygame.Rect(
             round(jugador.x), round(jugador.y),
